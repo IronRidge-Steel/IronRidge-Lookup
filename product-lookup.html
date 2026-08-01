@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IronRidge Sales Lookup</title>
+<style>
+  :root{
+    --brand:#a4322a; --teal:#0d9488; --bg:#f6f4f3; --card:#ffffff;
+    --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --say-bg:#ecfdf5; --say-line:#0d9488; --note-bg:#fffbeb; --note-line:#d97706;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:14px 18px;position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:18px;letter-spacing:.3px}
+  header .sub{font-size:12px;opacity:.85;margin-top:2px}
+  .wrap{max-width:820px;margin:0 auto;padding:16px}
+  .searchbar{position:sticky;top:56px;z-index:4;background:var(--bg);padding:10px 0}
+  #q{width:100%;padding:16px 18px;font-size:20px;border:2px solid var(--brand);
+    border-radius:12px;outline:none}
+  #q:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.15)}
+  .chips{margin:8px 0 2px}
+  .chip{display:inline-block;font-size:12px;background:#fdf0ee;color:var(--brand);
+    border:1px solid #f3d3ce;padding:4px 10px;border-radius:20px;margin:0 6px 6px 0;cursor:pointer}
+  .chip:hover{background:#f7dbd6}
+  .count{font-size:12px;color:var(--muted);margin:4px 2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .card h2{margin:0 0 8px;font-size:18px;color:var(--brand)}
+  .answer{font-size:16px;line-height:1.5;margin:0 0 8px}
+  .answer strong{color:var(--teal)}
+  .answer ul,.note ul{margin:6px 0 2px;padding-left:20px}
+  .answer li{margin:3px 0}
+  .note ul{padding-left:18px}
+  .note li{margin:3px 0}
+  .say{font-size:15px;line-height:1.5;background:var(--say-bg);
+    border-left:4px solid var(--say-line);padding:9px 13px;border-radius:6px;margin:9px 0;font-style:italic}
+  .say .lbl{display:block;font-style:normal;font-size:11px;font-weight:700;
+    color:#0f766e;letter-spacing:.4px;margin-bottom:3px}
+  .note{font-size:13px;line-height:1.5;background:var(--note-bg);
+    border-left:4px solid var(--note-line);padding:9px 13px;border-radius:6px;margin:9px 0;color:#92400e}
+  .note .lbl{display:block;font-size:11px;font-weight:700;color:#b45309;
+    letter-spacing:.4px;margin-bottom:3px}
+  .mfr{background:#f5f3ff;border-left-color:#7c3aed;color:#4c1d95}
+  .mfr .lbl{color:#6d28d9}
+  mark{background:#fde68a;padding:0 2px;border-radius:3px}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:15px}
+  .verify{display:inline-block;font-size:11px;background:#fee2e2;color:#b91c1c;
+    padding:2px 8px;border-radius:20px;margin-left:6px;vertical-align:middle}
+  footer{max-width:820px;margin:20px auto;padding:0 16px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>IronRidge Sales Lookup</h1>
+  <div class="sub">Internal reference. <b style="color:#ffd24d">Never name a manufacturer to a customer.</b> Press Esc to clear.</div>
+</header>
+
+<div class="wrap">
+  <div class="searchbar">
+    <input id="q" type="text" placeholder="Search: overhang, gauge, snow, permit, financing..." autocomplete="off" autofocus>
+    <div class="chips" id="chips"></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div id="results"></div>
+</div>
+<footer>
+  IronRidge Steel Structures &middot; Internal sales reference. Confirm current pricing &amp; schedule in Sensei / with Shane before committing.
+</footer>
+
+<script>
+/* ============================================================
+   HOW TO ADD / EDIT TOPICS
+   Each entry is one { } block below. Copy an existing block,
+   change the fields, done. Keep the commas between blocks.
+
+   topic    = the title shown on the card
+   keywords = words a rep might type (add synonyms so any of
+              them finds this card). Comma-separated string.
+   answer   = the quick fact for the rep. Use <strong>..</strong>
+              to highlight a key number/word in teal.
+   say      = exact words the rep can say to the customer
+              (green box). Leave "" to hide.
+   note     = INTERNAL only, never read to a customer
+              (amber box) — manufacturer names, discount logic,
+              "check with Shane" flags. Leave "" to hide.
+   verify   = true shows a red "VERIFY" flag for info not yet
+              confirmed. Set false once confirmed.
+   mfr      = OPTIONAL. Only for topics that DIFFER BY MANUFACTURER
+              (e.g. warranty). An array of {name, detail} objects.
+              Renders as an INTERNAL, do-not-read-aloud block.
+              Manufacturer names appear HERE ONLY \u2014 never in the
+              answer/say. Omit this field for universal topics
+              (e.g. anchoring, gauges) \u2014 leave it out entirely.
+   ============================================================ */
+const DATA = [
+  {
+    topic: "Products We Sell",
+    keywords: "products, buildings, types, carport, garage, combo, barn, enclosed, what do you sell, structures",
+    answer: "Carports, garages, combo units, barns, and custom enclosed buildings. Single/double/triple wide available.",
+    say: "We do custom steel carports, garages, combo units, barns, and fully enclosed buildings \u2014 residential and commercial, built to your size and needs.",
+    note: "Combo = open carport side attached to an enclosed storage room. Most-quoted product is a vertical-roof building.",
+    verify: false
+  },
+  {
+    topic: "Roof Styles",
+    keywords: "roof style, regular, boxed eave, a-frame, vertical, horizontal, panel direction, roof type, which roof",
+    answer: "Three roof styles:<ul><li><strong>Regular</strong> \u2014 rounded, cheapest</li><li><strong>Boxed Eave / A-Frame</strong> \u2014 peaked, mid-tier</li><li><strong>Vertical</strong> \u2014 panels run top-to-bottom, best runoff (our default)</li></ul>",
+    say: "Our standard recommendation is the vertical roof. The panels run vertically so water and snow slide right off. It performs better over time and it\u2019s what we quote by default.",
+    note: "Always lead with Vertical, especially in snow states.",
+    verify: false
+  },
+  {
+    topic: "Roof Overhang",
+    keywords: "overhang, eave, roof edge, lip, how far, extension, hang over, gable overhang",
+    answer: "Standard overhang is <strong>6 inches</strong> all sides. Upgrade to 1 ft or 2 ft (added cost).",
+    say: "Standard is a 6-inch overhang, and we can extend that to 1 foot or 2 feet if you want more coverage.",
+    note: "Upgrade options (1 ft / 2 ft) are listed in the Options section in Sensei on Prime Steel quotes.",
+    verify: false
+  },
+  {
+    topic: "Framing Gauge (14ga / 12ga)",
+    keywords: "gauge, framing, frame, 14 gauge, 14ga, 12 gauge, 12ga, steel thickness, tubing, how thick, strong",
+    answer: "<ul><li><strong>14ga galvanized steel</strong> \u2014 standard framing (all lines)</li><li><strong>12ga</strong> \u2014 upgrade: beefier construction, more rigidity (large spans, heavy use, high snow load)</li></ul>",
+    say: "Our standard framing is 14-gauge galvanized steel \u2014 that\u2019s the industry standard. If you want extra strength, we can upgrade to 12-gauge for a beefier build.",
+    note: "All buildings are certified to a specific wind and snow load rating at 14ga steel. 12ga just adds beefier construction and more rigidity \u2014 it\u2019s not required for certification.",
+    verify: false
+  },
+  {
+    topic: "Panel Gauge (29 / 28 / 26)",
+    keywords: "panel, panels, sheeting, 29 gauge, 28 gauge, 26 gauge, roof metal, siding, skin, wall panel",
+    answer: "Panel options:<ul><li><strong>29ga</strong> \u2014 standard (most lines)</li><li><strong>28ga</strong> \u2014 standard on our premium line (thicker, no extra cost)</li><li><strong>26ga</strong> \u2014 upgrade: thickest, best dent resistance</li></ul>",
+    say: "If you go with our premium line, the panels are already thicker than what most competitors use by default \u2014 and you can upgrade to our thickest panel for the best durability.",
+    note: "28ga standard = Prime Steel (call it 'premium line'). Premium line also has double-sided galvanized framing = rust protection inside AND out \u2014 strong selling point.",
+    verify: false
+  },
+  {
+    topic: "Warranty",
+    keywords: "warranty, guarantee, guaranteed, rust, rust through, warranties, covered, coverage, how long warranty, workmanship, defect",
+    answer: "<strong>~20-year</strong> warranty on the sheet metal (panels). Craftsmanship/workmanship warranty varies by line.",
+    say: "The sheet metal on your building carries a 20-year warranty, and it\u2019s backed by a workmanship warranty as well \u2014 I can confirm the exact craftsmanship term for your specific build in writing.",
+    note: "Sheet-metal 20yr = believed but NOT yet confirmed (VERIFY). Warranty terms differ by line \u2014 use the by-manufacturer breakdown below. Do NOT quote a term to a customer until confirmed with Shane. Set verify:false once all terms are confirmed/filled in.",
+    mfr: [
+      {name:"Prime Steel (premium line)", detail:"1-year craftsmanship warranty. Sheet metal ~20yr (confirm)."},
+      {name:"Eagle Carports", detail:"TBD \u2014 get craftsmanship + sheet-metal terms from Shane"},
+      {name:"R&B Metal Structures", detail:"TBD \u2014 get craftsmanship + sheet-metal terms from Shane"}
+    ],
+    verify: true
+  },
+  {
+    topic: "Snow Load",
+    keywords: "snow, snow load, north, cold, weight, wisconsin, michigan, minnesota, engineered, climate, load rating",
+    answer: "Northern-state buildings are engineered for local snow load \u2014 automatic, not optional, and it affects price. Confirmed states: <strong>WI, MI, MN</strong> (others may apply).",
+    say: "Because your building is going in [state], we engineer it to handle your area\u2019s snow load requirements \u2014 that\u2019s already accounted for in the quote. You don\u2019t have to worry about that separately.",
+    note: "NEVER quote a northern-state lead without confirming exact location first. Snow load changes pricing.",
+    verify: false
+  },
+  {
+    topic: "Installation / Lead Time",
+    keywords: "install, installation, delivery, setup, how long, lead time, weeks, timeframe, turnaround, when, schedule, crew",
+    answer: "Delivery + setup are <strong>included</strong>, done by our crew. Customer just needs level ground. Typical lead times:<ul><li><strong>2\u20134 weeks</strong> \u2014 most builds</li><li><strong>4\u20136 weeks</strong> \u2014 premium line</li></ul>",
+    say: "Delivery and installation are included \u2014 our crew delivers and sets it up, you just need the site level and ready. Most builds are scheduled within 2\u20134 weeks; I can confirm a timeframe once we\u2019re ready to move forward.",
+    note: "Confirm the exact lead time for the customer\u2019s area using the LEAD TIME MAPS \u2014 timeframes vary by location.",
+    mfr: [
+      {name:"Prime Steel (premium line)", detail:"Always quote 4\u20136 weeks"},
+      {name:"Eagle / R&B / all others", detail:"Typically 2\u20134 weeks"}
+    ],
+    verify: false
+  },
+  {
+    topic: "Permits",
+    keywords: "permit, permits, county, city, code, inspection, hoa, stamped drawings, engineering, engineered drawings, site specific, drawings, psf, do i need a permit",
+    answer: "We do <strong>NOT</strong> pull permits \u2014 customer\u2019s responsibility. We provide <strong>engineered drawings upon completed order</strong>. Never tell a customer they do/don\u2019t need one.",
+    say: "Permit requirements depend on your county \u2014 they vary quite a bit by location. Your local building department can tell you exactly what you need. Once your order is placed, we provide engineered drawings to support your permit.",
+    note: "<ul><li>Open carports rarely need permits; enclosed/larger buildings more often do.</li><li>Engineered drawings are provided AFTER the order is completed.</li><li>PREMIUM LINE (Prime Steel): SITE-SPECIFIC drawings required on anything over 30\u2032 wide, over 16\u2032 tall, or over 90 PSF \u2014 cost approx 5\u201310% of the building cost.</li><li>Flag any of these to Shane at time of order.</li></ul>",
+    verify: false
+  },
+  {
+    topic: "Scheduling Window (3-Month Target)",
+    keywords: "schedule, scheduling, timeframe, how far out, install date, when, 3 months, three months, price change, material cost, quote valid, how long is quote good, far out",
+    answer: "We aim to schedule installs within about <strong>3 months</strong> of order. Beyond that, material-cost changes can affect pricing.",
+    say: "We aim to have your building installed within about three months. If you\u2019re looking to go further out than that, that\u2019s okay \u2014 I just want you to know material costs can shift, so the price could change, and we\u2019d confirm the final number closer to your install.",
+    note: "Don\u2019t take a deposit on a build going up well past 3 months UNLESS the customer is aware of and okay with a potential price change from material-cost fluctuations. When in doubt, bring it to Shane first.",
+    verify: false
+  },
+  {
+    topic: "Wide Buildings (Over 30 ft Wide)",
+    keywords: "wide, over 30, 30 feet, big building, large span, 50 percent, extra payment, milestone",
+    answer: "Buildings wider than 30 ft need <strong>50% of total</strong> paid before manufacturing starts (offset by the deposit already paid).",
+    say: "For a building this wide, there\u2019s a milestone payment before we build \u2014 I\u2019ll walk you through exactly how that works for your quote.",
+    note: "Confirmed for Prime Steel (premium line). Status for other lines is TBD \u2014 check with Shane before quoting wide buildings.",
+    verify: true
+  },
+  {
+    topic: "Financing \u2014 EZ Pay (No Credit Check)",
+    keywords: "financing, finance, ez pay, rent to own, rto, monthly, payments, no credit, bad credit, credit check, payment plan, interest, apr, term, months, payoff, prepayment, penalty",
+    answer: "<strong>EZ Pay</strong> = rent-to-own, <strong>no credit check</strong>:<ul><li>Terms typically <strong>24\u201360 months</strong></li><li><strong>No APR/interest</strong> (it\u2019s RTO, not a loan)</li><li><strong>No pre-payment penalty</strong> \u2014 pay it off anytime</li></ul>",
+    say: "We have a rent-to-own option with no credit check \u2014 terms usually run 24 to 60 months. Because it\u2019s rent-to-own, there\u2019s no interest rate like a bank loan, and no penalty if you pay it off early. If you\u2019d like to put an amount down toward the balance, I can take that and get you exact monthly numbers.",
+    note: "<ul><li>REPS CANNOT pull monthly payment figures \u2014 those come from Shane.</li><li>On the call: collect the amount the customer wants to put down as an ADDITIONAL down payment toward the remaining balance (SEPARATE from the deposit \u2014 does NOT include it).</li><li>Tell them you\u2019ll get back to them with exact numbers.</li><li>First monthly payment is typically ~30 days after install.</li></ul>",
+    verify: false
+  },
+  {
+    topic: "Financing \u2014 Traditional (Lightstream / GreenSky)",
+    keywords: "lightstream, greensky, traditional financing, loan, credit approval, apply, lender, good credit, rates",
+    answer: "Traditional loans: <strong>Lightstream</strong> (primary), <strong>GreenSky</strong> (alternative). Credit approval required; customer applies directly on the lender\u2019s site.",
+    say: "If you\u2019d prefer a traditional loan, we work with Lightstream \u2014 you apply directly on their site and I can share their current advertised rates.",
+    note: "We CANNOT generate specific monthly quotes for these \u2014 refer the customer to the lender\u2019s website. Use EZ Pay first if credit is a concern.",
+    verify: false
+  },
+  {
+    topic: "Site Prep (What the Customer Needs Ready)",
+    keywords: "site prep, ground, level, prepare, ready, foundation, concrete, gravel, pad, base, what do i need, before install, surface",
+    answer: "Customer is responsible for a <strong>level site</strong> and any required <strong>permits</strong>. We handle delivery and installation. Anchoring is matched to the surface (concrete, ground, or asphalt).",
+    say: "All you need is the site level and ready, plus any permit your county requires \u2014 we handle delivery and the full install. What kind of surface are you setting it on: concrete, gravel, or dirt?",
+    note: "Un-level ground can delay or block install \u2014 set this expectation early. Surface type determines anchor selection in Sensei.",
+    verify: false
+  },
+  {
+    topic: "Anchoring",
+    keywords: "anchor, anchors, anchoring, tie down, tiedown, concrete, slab, ground, dirt, gravel, asphalt, rebar, mobile home anchor, helical, auger, stake, stakes, foundation, secure, wind",
+    answer: "Anchor type is matched to the customer\u2019s <strong>surface</strong>:<ul><li><strong>Concrete</strong> \u2014 bolt anchors into the slab</li><li><strong>Ground / dirt / gravel</strong> \u2014 rebar or mobile-home-style \u201chelical\u201d anchors driven into the ground</li><li><strong>Asphalt</strong> \u2014 \u201cstake\u201d-style anchors driven down into the asphalt</li></ul>Always confirm the surface before quoting.",
+    say: "Your building is anchored down based on what it\u2019s sitting on \u2014 concrete, ground, or asphalt \u2014 so it\u2019s secured properly for your site. What surface are you planning to set it on?",
+    note: "Surface type drives anchor selection in Sensei \u2014 must be confirmed to quote correctly. Certified/engineered builds (snow or wind load) may require upgraded or additional anchoring. Confirm exact anchor type, count, and whether upgraded anchors are included in Sensei; flag unusual sites to Shane.",
+    verify: true
+  },
+  {
+    topic: "Get a Quote / Contact",
+    keywords: "quote, contact, phone, email, order, how to buy, estimate, sales, call, reach",
+    answer: "Quotes are built in <strong>Sensei</strong>. Phone <strong>980-550-5660</strong>, email <strong>sales@ironridgesteel.us</strong>, site ironridgesteel.us.",
+    say: "I can build you an accurate quote right now \u2014 let me grab a couple details and I\u2019ll get that over to you.",
+    note: "",
+    verify: false
+  }
+];
+
+/* ---------- search engine (no editing needed below) ---------- */
+const q = document.getElementById('q');
+const results = document.getElementById('results');
+const count = document.getElementById('count');
+const chipsBox = document.getElementById('chips');
+
+const CHIPS = ["overhang","gauge","snow","permit","financing","roof","install","anchor","quote","site"];
+chipsBox.innerHTML = CHIPS.map(c=>'<span class="chip">'+c+'</span>').join('');
+chipsBox.querySelectorAll('.chip').forEach(el=>{
+  el.addEventListener('click',()=>{ q.value = el.textContent; run(); q.focus(); });
+});
+
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function score(item, term){
+  const t = term.toLowerCase();
+  const tp = item.topic.toLowerCase();
+  const kw = item.keywords.toLowerCase();
+  if(tp.includes(t)) return 4;
+  if(kw.split(',').some(k=>k.trim()===t)) return 3;
+  if(kw.includes(t)) return 2;
+  if((item.answer+item.say).toLowerCase().includes(t)) return 1;
+  return 0;
+}
+
+function render(list, term){
+  if(list.length===0){
+    results.innerHTML = '<div class="empty">No match for \u201c'+esc(term)+'\u201d.<br>Try another word, or add this topic to the tool.</div>';
+    count.textContent='';
+    return;
+  }
+  count.textContent = term ? (list.length+' result'+(list.length>1?'s':'')) : (list.length+' topics');
+  results.innerHTML = list.map(it=>{
+    const say = it.say ? '<div class="say"><span class="lbl">SAY TO CUSTOMER</span>\u201c'+it.say+'\u201d</div>' : '';
+    const note = it.note ? '<div class="note"><span class="lbl">INTERNAL \u2014 DO NOT READ ALOUD</span>'+it.note+'</div>' : '';
+    const mfr = (it.mfr && it.mfr.length)
+      ? '<div class="note mfr"><span class="lbl">INTERNAL \u2014 BY MANUFACTURER (DO NOT READ ALOUD)</span><ul>'
+        + it.mfr.map(m=>'<li><strong>'+m.name+':</strong> '+m.detail+'</li>').join('')
+        + '</ul></div>'
+      : '';
+    const flag = it.verify ? '<span class="verify">VERIFY</span>' : '';
+    return '<div class="card">'+
+      '<h2>'+it.topic+flag+'</h2>'+
+      '<div class="answer">'+it.answer+'</div>'+say+note+mfr+
+      '</div>';
+  }).join('');
+}
+
+function run(){
+  const term = q.value.trim();
+  if(!term){ render(DATA, ''); return; }
+  const scored = DATA.map(it=>({it,s:score(it,term)}))
+                     .filter(x=>x.s>0)
+                     .sort((a,b)=>b.s-a.s)
+                     .map(x=>x.it);
+  render(scored, term);
+}
+
+q.addEventListener('input', run);
+q.addEventListener('keydown', e=>{ if(e.key==='Escape'){ q.value=''; run(); } });
+run();
+</script>
+</body>
+</html>
